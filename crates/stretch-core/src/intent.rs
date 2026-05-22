@@ -105,3 +105,142 @@ pub struct TraceEntry {
     pub latency_ms: u64,
     pub metadata: serde_json::Value,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn human_caller(tenant: Option<&str>) -> Caller {
+        Caller {
+            id: "u1".into(),
+            kind: CallerKind::Human,
+            tenant: tenant.map(Into::into),
+        }
+    }
+
+    #[test]
+    fn new_generates_unique_ids() {
+        let i1 = Intent::new(IntentKind::PolicyQuery, human_caller(Some("t")), serde_json::Value::Null);
+        let i2 = Intent::new(IntentKind::PolicyQuery, human_caller(Some("t")), serde_json::Value::Null);
+        assert_ne!(i1.id, i2.id);
+    }
+
+    #[test]
+    fn new_preserves_kind() {
+        let i = Intent::new(IntentKind::ToolCall, human_caller(None), serde_json::Value::Null);
+        assert_eq!(i.kind, IntentKind::ToolCall);
+    }
+
+    #[test]
+    fn new_preserves_payload() {
+        let payload = serde_json::json!({ "key": "value", "n": 42 });
+        let i = Intent::new(IntentKind::ToolCall, human_caller(None), payload.clone());
+        assert_eq!(i.payload, payload);
+    }
+
+    #[test]
+    fn new_sets_default_constraints() {
+        let i = Intent::new(IntentKind::PolicyQuery, human_caller(None), serde_json::Value::Null);
+        assert!(i.constraints.timeout_ms.is_none());
+        assert!(i.constraints.max_think_tokens.is_none());
+        assert!(i.constraints.denied_tools.is_empty());
+    }
+
+    #[test]
+    fn with_constraints_replaces_timeout() {
+        let i = Intent::new(IntentKind::PolicyQuery, human_caller(None), serde_json::Value::Null)
+            .with_constraints(Constraints { timeout_ms: Some(5000), ..Default::default() });
+        assert_eq!(i.constraints.timeout_ms, Some(5000));
+    }
+
+    #[test]
+    fn with_constraints_replaces_think_tokens() {
+        let i = Intent::new(IntentKind::PolicyQuery, human_caller(None), serde_json::Value::Null)
+            .with_constraints(Constraints { max_think_tokens: Some(2048), ..Default::default() });
+        assert_eq!(i.constraints.max_think_tokens, Some(2048));
+    }
+
+    #[test]
+    fn with_constraints_replaces_denied_tools() {
+        let i = Intent::new(IntentKind::PolicyQuery, human_caller(None), serde_json::Value::Null)
+            .with_constraints(Constraints {
+                denied_tools: vec!["bad_tool".into()],
+                ..Default::default()
+            });
+        assert_eq!(i.constraints.denied_tools, vec!["bad_tool"]);
+    }
+
+    #[test]
+    fn intent_kind_display_tool_call() {
+        assert_eq!(IntentKind::ToolCall.to_string(), "tool_call");
+    }
+
+    #[test]
+    fn intent_kind_display_agent_delegate() {
+        assert_eq!(IntentKind::AgentDelegate.to_string(), "agent_delegate");
+    }
+
+    #[test]
+    fn intent_kind_display_resource_fetch() {
+        assert_eq!(IntentKind::ResourceFetch.to_string(), "resource_fetch");
+    }
+
+    #[test]
+    fn intent_kind_display_policy_query() {
+        assert_eq!(IntentKind::PolicyQuery.to_string(), "policy_query");
+    }
+
+    #[test]
+    fn intent_kind_display_observability_event() {
+        assert_eq!(IntentKind::ObservabilityEvent.to_string(), "observability_event");
+    }
+
+    #[test]
+    fn intent_kind_display_custom_prefixes_with_custom_colon() {
+        assert_eq!(IntentKind::Custom("my_action".into()).to_string(), "custom:my_action");
+    }
+
+    #[test]
+    fn intent_kind_equality_same_variant() {
+        assert_eq!(IntentKind::ToolCall, IntentKind::ToolCall);
+        assert_eq!(IntentKind::PolicyQuery, IntentKind::PolicyQuery);
+    }
+
+    #[test]
+    fn intent_kind_inequality_different_variants() {
+        assert_ne!(IntentKind::ToolCall, IntentKind::PolicyQuery);
+        assert_ne!(IntentKind::AgentDelegate, IntentKind::ResourceFetch);
+    }
+
+    #[test]
+    fn custom_intent_kind_equality_by_string() {
+        assert_eq!(IntentKind::Custom("a".into()), IntentKind::Custom("a".into()));
+        assert_ne!(IntentKind::Custom("a".into()), IntentKind::Custom("b".into()));
+    }
+
+    #[test]
+    fn outcome_status_equality() {
+        assert_eq!(OutcomeStatus::Ok, OutcomeStatus::Ok);
+        assert_eq!(OutcomeStatus::PolicyDenied, OutcomeStatus::PolicyDenied);
+        assert_eq!(OutcomeStatus::ToolError, OutcomeStatus::ToolError);
+    }
+
+    #[test]
+    fn outcome_status_inequality() {
+        assert_ne!(OutcomeStatus::Ok, OutcomeStatus::PolicyDenied);
+        assert_ne!(OutcomeStatus::PolicyDenied, OutcomeStatus::ToolError);
+        assert_ne!(OutcomeStatus::Timeout, OutcomeStatus::Delegated);
+    }
+
+    #[test]
+    fn caller_preserves_tenant() {
+        let c = Caller { id: "u".into(), kind: CallerKind::Human, tenant: Some("acme".into()) };
+        assert_eq!(c.tenant, Some("acme".into()));
+    }
+
+    #[test]
+    fn caller_none_tenant() {
+        let c = Caller { id: "anon".into(), kind: CallerKind::Human, tenant: None };
+        assert!(c.tenant.is_none());
+    }
+}
