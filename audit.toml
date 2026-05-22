@@ -1,0 +1,8 @@
+[advisories]
+# Add justified ignores here with a comment explaining why.
+# Example:
+# ignore = ["RUSTSEC-2021-XXXX"]  # Only used in test code; not reachable in production.
+ignore = []
+
+[output]
+deny = ["vulnerability", "unsound"]

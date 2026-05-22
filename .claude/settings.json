@@ -1,0 +1,53 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo:*)",
+      "Bash(git:*)",
+      "Bash(gh:*)",
+      "Read(**)",
+      "Edit(**)",
+      "Write(**)"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "Bash(cargo publish*)",
+      "Bash(git push --force*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'echo \"[stretch-gate] Verifying no unsafe blocks without justification comment...\" && grep -rn \"unsafe {\" \"${CLAUDE_TOOL_INPUT_FILE_PATH:-}\" 2>/dev/null | grep -v \"// SAFETY:\" && echo \"ERROR: unsafe block missing // SAFETY: justification\" && exit 1 || exit 0'"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'cd /home/ops/Project/stretch && cargo fmt --check 2>&1 | head -20 && echo \"[stretch-gate] fmt OK\" || echo \"[stretch-gate] WARN: fmt check failed — run cargo fmt\"'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'cd /home/ops/Project/stretch && echo \"=== stretch quality summary ==\" && cargo clippy --all-targets --all-features --quiet -- -D warnings 2>&1 | tail -5 && echo \"clippy: done\" && cargo test --all --quiet 2>&1 | tail -5 && echo \"tests: done\"'"
+          }
+        ]
+      }
+    ]
+  },
+  "model": "claude-opus-4-7",
+  "enabledMcpServers": []
+}

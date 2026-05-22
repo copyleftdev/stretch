@@ -1,0 +1,6 @@
+target/
+.env
+.env.local
+*.snap
+mutants.out/
+mutants.out.old/

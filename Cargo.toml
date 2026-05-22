@@ -1,0 +1,79 @@
+[workspace]
+members = [
+    "crates/stretch-core",
+    "crates/stretch-mcp",
+    "crates/stretch-auth",
+    "crates/stretch-observe",
+    "crates/stretch-api",
+    "crates/stretch-claude",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+authors = ["zuub-don"]
+license = "MIT"
+repository = "https://github.com/zuub-don/stretch"
+
+[workspace.dependencies]
+# async runtime
+tokio = { version = "1", features = ["full"] }
+tokio-stream = "0.1"
+
+# error handling
+anyhow = "1"
+thiserror = "1"
+
+# serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# HTTP / gRPC
+axum = { version = "0.7", features = ["macros", "ws"] }
+hyper = { version = "1", features = ["full"] }
+tower = { version = "0.4", features = ["full"] }
+tower-http = { version = "0.5", features = ["trace", "cors", "compression-br"] }
+tonic = "0.11"
+
+# observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+opentelemetry = { version = "0.22", features = ["trace", "metrics"] }
+opentelemetry-otlp = { version = "0.15", features = ["tonic", "metrics"] }
+opentelemetry_sdk = { version = "0.22", features = ["rt-tokio"] }
+
+# cryptography / auth
+jsonwebtoken = "9"
+rand = "0.8"
+
+# MCP protocol
+rmcp = { version = "0.1", features = ["server", "client", "transport-sse-server", "transport-child-process"] }
+
+# Anthropic SDK
+anthropic-sdk = "0.2"
+
+# HTTP client
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+
+# async utilities
+futures = "0.3"
+async-trait = "0.1"
+
+# config
+config = "0.14"
+dotenvy = "0.15"
+
+# uuid
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+opt-level = 3
+strip = "symbols"
+
+[profile.dev]
+# faster incremental builds
+debug = 1
